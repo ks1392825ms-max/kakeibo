@@ -1,4 +1,4 @@
-// 設定画面（カテゴリーの追加・編集・並び替え・削除・復活）
+// 設定画面（収入に対する目安の％、同期・バックアップ、カテゴリーの追加・編集・並び替え・削除・復活）
 (function () {
   'use strict';
   const K = window.Kakeibo;
@@ -229,6 +229,7 @@
 
     // 表示しない部分（null）を除いてから並べる
     const parts = [
+      budgetSection(),
       syncSection(),
       el('h2', { class: 'section-title' }, 'カテゴリー'),
       groupBar,
@@ -239,6 +240,94 @@
       deletedSection(),
     ];
     container.append(...parts.filter(Boolean));
+  }
+
+  // ---- 収入に対する目安（％） ----
+  // 支出の項目ごとに「その月の収入合計の何％まで使ってよいか」を入れる。生活収支表に表示される
+
+  function budgetSection() {
+    const saved = K.storage.getBudget().percents;
+    const errorBox = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    const totalOut = el('b', {}, '');
+    const totalRow = el('div', { class: 'budget-set__total' }, el('span', {}, '目安の合計'), totalOut);
+
+    const inputs = K.quickItems.expenses.map((item) =>
+      el('input', {
+        id: `budget-${item.id}`,
+        class: 'budget-set__input',
+        type: 'text',
+        inputmode: 'decimal',
+        autocomplete: 'off',
+        placeholder: '—',
+        'data-item': item.id,
+        value: saved[item.id] !== undefined ? String(saved[item.id]) : '',
+        oninput: updateTotal,
+      })
+    );
+
+    function updateTotal() {
+      let total = 0;
+      for (const input of inputs) {
+        const n = U.parsePercent(input.value);
+        if (typeof n === 'number') total += n;
+      }
+      totalOut.textContent = U.formatPercent(total);
+      totalRow.classList.toggle('is-over', total > 100);
+    }
+
+    function onSave() {
+      errorBox.hidden = true;
+      const percents = {};
+      for (const input of inputs) {
+        const n = U.parsePercent(input.value);
+        if (n === '') continue;
+        if (n === null || !U.isBudgetPercent(n)) {
+          errorBox.textContent = '目安は 0より大きく100以下の数字で入力してください（小数は1けたまで）。空にすると目安を出しません。';
+          errorBox.hidden = false;
+          input.focus();
+          return;
+        }
+        percents[input.dataset.item] = n;
+      }
+      try {
+        K.storage.saveBudget(percents);
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.hidden = false;
+        return;
+      }
+      K.app.toast('目安を保存しました');
+      K.app.rerender();
+    }
+
+    updateTotal();
+
+    return el(
+      'div',
+      null,
+      el('h2', { class: 'section-title section-title--first' }, '収入に対する目安（％）'),
+      el(
+        'section',
+        { class: 'card budget-set' },
+        el(
+          'p',
+          { class: 'hint hint--left' },
+          'その月の収入合計の何％まで使ってよいかを入れます。例：収入 200,000円で 30% なら、60,000円まで。空にした項目は目安を出しません。'
+        ),
+        K.quickItems.expenses.map((item, i) =>
+          el(
+            'div',
+            { class: 'budget-set__row' },
+            el('label', { for: inputs[i].id }, item.name),
+            el('span', { class: 'budget-set__pct' }, inputs[i], '%')
+          )
+        ),
+        totalRow,
+        el('p', { class: 'hint hint--left' }, '合計が100%をこえると赤で知らせます（保存はできます）。'),
+        errorBox,
+        el('button', { type: 'button', class: 'btn btn--primary btn--block', onclick: onSave }, '目安を保存')
+      )
+    );
   }
 
   // ---- 同期・バックアップ ----
@@ -361,7 +450,7 @@
     return el(
       'div',
       null,
-      el('h2', { class: 'section-title section-title--first' }, '同期（Google Drive）'),
+      el('h2', { class: 'section-title' }, '同期（Google Drive）'),
       el(
         'section',
         { class: 'card' },

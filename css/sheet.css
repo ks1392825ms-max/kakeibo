@@ -58,6 +58,151 @@
   color: var(--q-muted);
 }
 
+/* ---- 今月の目安（収入に対する目安の％） ---- */
+.budget {
+  margin-bottom: 18px;
+}
+
+.budget__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.budget__head h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--q-carry);
+}
+
+.budget__head small {
+  font-size: 11px;
+  color: var(--q-muted);
+}
+
+.budget__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget__table th,
+.budget__table td {
+  padding: 7px 3px;
+  border-bottom: 1px solid #24262a;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.budget__table thead th {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--q-muted);
+}
+
+.budget__table th:first-child {
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+  color: var(--q-sub);
+}
+
+.budget__used small {
+  display: block;
+  font-size: 10px;
+  color: var(--q-muted);
+}
+
+.budget__table tr.is-over .budget__used,
+.budget__table tr.is-over .budget__left {
+  color: var(--q-exp);
+}
+
+.budget__table tfoot th,
+.budget__table tfoot td {
+  font-weight: 700;
+  color: var(--q-text);
+  border-bottom: 0;
+}
+
+.budget__table tfoot tr.is-over .budget__left {
+  color: var(--q-exp);
+}
+
+.budget__note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--q-muted);
+}
+
+.budget__link {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--q-inc);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 設定画面の「収入に対する目安（％）」 */
+.budget-set__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #24262a;
+  font-size: 14px;
+}
+
+.budget-set__pct {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.budget-set__input {
+  width: 4.5em;
+  padding: 6px 8px;
+  border: 1px solid #3a3d42;
+  border-radius: 6px;
+  background: #111;
+  color: var(--q-text);
+  font: inherit;
+  font-size: 16px; /* iPhone で拡大されないように16px以上 */
+  text-align: right;
+}
+
+.budget-set__total {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0 0;
+  font-size: 14px;
+}
+
+.budget-set__total b {
+  color: var(--q-carry);
+}
+
+.budget-set__total.is-over b {
+  color: var(--q-exp);
+}
+
+.budget-set .form-error {
+  white-space: pre-line;
+}
+
+.budget-set .btn--block {
+  margin-top: 12px;
+}
+
 /* ---- 表（横にスクロール） ---- */
 .sheet-scroll {
   overflow-x: auto;

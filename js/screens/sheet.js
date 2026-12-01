@@ -16,6 +16,93 @@
     return U.formatDateLabel(date).replace(/^\d+月/, '').replace('日', '');
   }
 
+  // 「今月の目安」：設定で入れた％と、この月の収入合計から、項目ごとの「使ってよい額」を出す
+  function budgetSection(rows, incTotal) {
+    const percents = K.storage.getBudget().percents;
+    const items = K.quickItems.expenses.filter((i) => percents[i.id] !== undefined);
+    const title = el('div', { class: 'budget__head' }, el('h3', {}, '今月の目安'));
+
+    if (!items.length) {
+      return el(
+        'div',
+        { class: 'budget' },
+        title,
+        el(
+          'p',
+          { class: 'budget__note' },
+          '設定で目安（収入の何％まで）を入れると、ここに表示されます。',
+          el('button', { type: 'button', class: 'budget__link', onclick: () => K.app.navigate('settings') }, '設定を開く')
+        )
+      );
+    }
+    if (incTotal <= 0) {
+      return el('div', { class: 'budget' }, title, el('p', { class: 'budget__note' }, 'この月の収入がまだないので、目安を計算できません。'));
+    }
+
+    title.append(el('small', {}, `収入合計 ${plain(incTotal)} をもとに計算`));
+    const usedOf = (id) => rows.reduce((s, r) => s + (r.amounts[id] || 0), 0);
+    let limitSum = 0;
+    let usedSum = 0;
+    let pctSum = 0;
+    const body = items.map((i) => {
+      const pct = percents[i.id];
+      const limit = Math.round((incTotal * pct) / 100);
+      const used = usedOf(i.id);
+      const left = limit - used;
+      limitSum += limit;
+      usedSum += used;
+      pctSum += pct;
+      return el(
+        'tr',
+        { class: left < 0 ? 'is-over' : '' },
+        el('th', { scope: 'row' }, i.name),
+        el('td', {}, U.formatPercent(pct)),
+        el('td', {}, plain(limit)),
+        el('td', { class: 'budget__used' }, plain(used), el('small', {}, `（${U.formatPercent((used / incTotal) * 100)}）`)),
+        el('td', { class: 'budget__left' }, plain(left))
+      );
+    });
+    const leftSum = limitSum - usedSum;
+
+    return el(
+      'div',
+      { class: 'budget' },
+      title,
+      el(
+        'table',
+        { class: 'budget__table' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            el('th', { scope: 'col' }, '項目'),
+            el('th', { scope: 'col' }, '目安'),
+            el('th', { scope: 'col' }, '使ってよい額'),
+            el('th', { scope: 'col' }, '使った額'),
+            el('th', { scope: 'col' }, '残り')
+          )
+        ),
+        el('tbody', {}, body),
+        el(
+          'tfoot',
+          {},
+          el(
+            'tr',
+            { class: leftSum < 0 ? 'is-over' : '' },
+            el('th', { scope: 'row' }, '合計'),
+            el('td', {}, U.formatPercent(pctSum)),
+            el('td', {}, plain(limitSum)),
+            el('td', { class: 'budget__used' }, plain(usedSum)),
+            el('td', { class: 'budget__left' }, plain(leftSum))
+          )
+        )
+      ),
+      el('p', { class: 'budget__note' }, '使った額の（ ）は、収入合計に対する割合です。目安をこえた項目は赤で表示します。')
+    );
+  }
+
   function render(container) {
     const month = K.app.state.month;
     const ledger = K.storage.getQuickLedger();
@@ -70,6 +157,7 @@
       container.append(
         monthNav,
         summary,
+        budgetSection(rows, incTotal),
         el(
           'div',
           { class: 'empty' },
@@ -134,6 +222,7 @@
     container.append(
       monthNav,
       summary,
+      budgetSection(rows, incTotal),
       el('p', { class: 'sheet-hint' }, '表は横にスクロールできます。行をタップすると、その日の入力を直せます。'),
       el(
         'div',

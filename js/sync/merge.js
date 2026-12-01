@@ -6,8 +6,9 @@
 //   format: "kakeibo-sync",       家計簿のファイルであることの目印
 //   kind: "sync" または "backup",
 //   exportedAt: "2026-09-30T...",  書き出した日時
-//   data: { version, categories: [...], transactions: [...], quickEntries: [...] }
+//   data: { version, categories: [...], transactions: [...], quickEntries: [...], budget: {...} }
 //   （version 1 のファイルには quickEntries がない。読み込むときは「0件」として扱う）
+//   （budget＝収入に対する目安の％ { percents, updatedAt }。古いファイルにはないので、そのときは今の目安を残す）
 // }
 (function () {
   'use strict';
@@ -30,6 +31,7 @@
         categories: data.categories,
         transactions: data.transactions,
         quickEntries: data.quickEntries || [],
+        budget: (data.settings && data.settings.budget) || null,
       },
     };
   }
@@ -126,6 +128,18 @@
     return { id: e.id, date: e.date, amounts, openingCarry, createdAt: e.createdAt, updatedAt: e.updatedAt, deleted: e.deleted };
   }
 
+  // 目安の％のチェック。正しくない項目は取り込まない。全体がおかしければ null（今の目安を残す）
+  function cleanBudget(b) {
+    if (!b || typeof b !== 'object' || !b.percents || typeof b.percents !== 'object' || Array.isArray(b.percents) || !ISO_RE.test(b.updatedAt)) {
+      return null;
+    }
+    const percents = {};
+    for (const [id, n] of Object.entries(b.percents)) {
+      if (/^q_exp_[a-z_]{1,60}$/.test(id) && U.isBudgetPercent(n)) percents[id] = n;
+    }
+    return { percents, updatedAt: b.updatedAt };
+  }
+
   // ファイルの文字を読み取り、チェック済みのデータを返す。家計簿のファイルでなければエラー
   // 戻り値：{ kind, exportedAt, data: { categories, transactions }, skipped（取り込まなかった件数） }
   function parseFile(text) {
@@ -155,7 +169,7 @@
     return {
       kind: obj.kind === 'backup' ? 'backup' : 'sync',
       exportedAt: ISO_RE.test(obj.exportedAt) ? obj.exportedAt : null,
-      data: { categories, transactions, quickEntries },
+      data: { categories, transactions, quickEntries, budget: cleanBudget(obj.data.budget) },
       skipped:
         rawCategories.length - categories.length +
         (rawTransactions.length - transactions.length) +
@@ -214,14 +228,25 @@
     stats.dropped = dropped;
     // 「家計簿入力」の記録は id が日付なので、同じ日は「あとから直したほう」が残る
     const quickEntries = mergeList(local.quickEntries || [], incoming.quickEntries || [], stats);
-    return { categories, transactions: kept, quickEntries, stats };
+    // 目安の％：あとで変えたほうを残す
+    const localBudget = (local.settings && local.settings.budget) || null;
+    const incomingBudget = incoming.budget || null;
+    let budget = localBudget;
+    if (incomingBudget && (!localBudget || incomingBudget.updatedAt > localBudget.updatedAt)) {
+      budget = { percents: { ...incomingBudget.percents }, updatedAt: incomingBudget.updatedAt };
+      stats.updated += 1;
+    } else if (localBudget && (!incomingBudget || localBudget.updatedAt > incomingBudget.updatedAt)) {
+      stats.localNewer += 1;
+    }
+    return { categories, transactions: kept, quickEntries, budget, stats };
   }
 
   // 復元用：ファイルのデータだけを整える（合体しない）
   function prepareRestore(incoming) {
     const categories = ensureEachGroup(incoming.categories.map((c) => ({ ...c })));
     const { kept, dropped } = dropOrphans(incoming.transactions, categories);
-    return { categories, transactions: kept, quickEntries: (incoming.quickEntries || []).map((e) => ({ ...e })), dropped };
+    const budget = incoming.budget ? { percents: { ...incoming.budget.percents }, updatedAt: incoming.budget.updatedAt } : null;
+    return { categories, transactions: kept, quickEntries: (incoming.quickEntries || []).map((e) => ({ ...e })), budget, dropped };
   }
 
   K.sync = K.sync || {};

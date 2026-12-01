@@ -8,7 +8,7 @@
 //   categories: [...],          カテゴリー
 //   transactions: [...],        収入・支出の記録（今までの入力画面）
 //   quickEntries: [...],        「家計簿入力」の記録（1日1件。version 2 で追加）
-//   settings: {...}             設定
+//   settings: {...}             設定（settings.budget＝収入に対する目安の％。同期・バックアップにも入る）
 // }
 // quickEntries の1件の形：
 // { id: "q-2026-11-24"（日付から作るので、同じ日は必ず1件）, date, amounts: { 項目id: 金額 },
@@ -411,6 +411,32 @@
     });
   }
 
+  // ---- 収入に対する目安（％） ----
+  // settings.budget = { percents: { 支出の項目id: ％（0より大きく100以下、小数1けたまで） }, updatedAt }
+  // ％を入れていない項目は percents に入れない（目安を出さない）。同期では updatedAt が新しいほうが残る
+
+  function getBudget() {
+    const b = data.settings.budget;
+    return b ? { percents: { ...b.percents }, updatedAt: b.updatedAt } : { percents: {}, updatedAt: null };
+  }
+
+  function saveBudget(percents) {
+    const expIds = EXPENSE_IDS();
+    const clean = {};
+    for (const [id, value] of Object.entries(percents || {})) {
+      if (!expIds.has(id) || value === null || value === undefined || value === '') continue;
+      const n = Number(value);
+      if (!U.isBudgetPercent(n)) {
+        throw new Error('目安は 0より大きく100以下の数字で入力してください（小数は1けたまで）。');
+      }
+      clean[id] = n;
+    }
+    commit((d) => {
+      d.settings.budget = { percents: clean, updatedAt: U.nowIso() };
+    });
+    return getBudget();
+  }
+
   // すべてのデータのコピーを返す（バックアップ・同期用）
   function exportData() {
     return JSON.parse(JSON.stringify(data));
@@ -448,6 +474,7 @@
         d.categories = merged.categories;
         d.transactions = merged.transactions;
         d.quickEntries = merged.quickEntries;
+        if (merged.budget) d.settings.budget = merged.budget;
         d.settings.lastImportedAt = U.nowIso();
         // この端末にしかない変更がなければ、ファイルと同じ内容になっている
         d.settings.hasUnexportedChanges = merged.stats.localNewer > 0;
@@ -479,6 +506,8 @@
       d.categories = prepared.categories;
       d.transactions = prepared.transactions;
       d.quickEntries = prepared.quickEntries;
+      // 目安の入っていない（古い）ファイルなら、今の目安をそのまま残す
+      if (prepared.budget) d.settings.budget = prepared.budget;
     });
     return { dropped: prepared.dropped };
   }
@@ -497,6 +526,8 @@
       d.categories = previous.categories;
       d.transactions = previous.transactions;
       d.quickEntries = previous.quickEntries;
+      if (previous.settings.budget) d.settings.budget = previous.settings.budget;
+      else delete d.settings.budget;
     });
     localStorage.removeItem(RESTORE_BACKUP_KEY);
   }
@@ -521,6 +552,8 @@
     getPrevCarry,
     saveQuickEntry,
     deleteQuickEntry,
+    getBudget,
+    saveBudget,
     exportData,
     getSyncStatus,
     markExported,

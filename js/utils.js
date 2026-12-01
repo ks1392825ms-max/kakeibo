@@ -72,6 +72,26 @@
     return Number(normalized);
   }
 
+  // 目安の％として正しいか（0より大きく100以下、小数は1けたまで）
+  function isBudgetPercent(n) {
+    return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 100 && Math.abs(Math.round(n * 10) - n * 10) < 1e-9;
+  }
+
+  // "３０"・"12.5%" などを ％の数字にする。空なら ''、数字でなければ null
+  function parsePercent(text) {
+    const t = String(text)
+      .replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[%％\s]/g, '');
+    if (t === '') return '';
+    if (!/^\d+(\.\d+)?$/.test(t)) return null;
+    return Number(t);
+  }
+
+  // 12.5 → "12.5%"、30 → "30%"（小数1けたで四捨五入）
+  function formatPercent(n) {
+    return `${(Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}%`;
+  }
+
   // HTML要素を作る関数。文字は textContent として入れるので、メモに記号が入っても安全
   const PROPS = ['value', 'checked', 'disabled', 'hidden'];
   function el(tag, props, ...children) {
@@ -106,6 +126,9 @@
     formatDateLabel,
     formatYen,
     parseAmount,
+    isBudgetPercent,
+    parsePercent,
+    formatPercent,
     el,
   };
 })();
